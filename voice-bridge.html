@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maruthy Multi Centre – Voice Bridge</title>
+<style>
+:root{font-family:Arial,"Noto Sans Tamil",sans-serif;color:#172033;background:#eef3fa}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px}.card{width:min(440px,100%);background:#fff;border:1px solid #dbe4f0;border-radius:20px;padding:22px;box-shadow:0 12px 36px #17345b18;text-align:center}h2{margin:0 0 8px;color:#174ea6}p{color:#5b6678;line-height:1.55}.mic{width:88px;height:88px;border:0;border-radius:50%;background:#174ea6;color:white;font-size:34px;cursor:pointer;box-shadow:0 8px 22px #174ea644}.mic:disabled{opacity:.5;cursor:wait}.status{margin:18px 0;padding:12px;border-radius:12px;background:#f1f5f9;color:#243247;min-height:48px}.actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}button.secondary{padding:10px 16px;border:1px solid #b8c7da;background:#fff;border-radius:10px;color:#243247;font-weight:600;cursor:pointer}small{color:#718096}
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>Maruthy Multi Centre</h2>
+  <p>குரல் உள்ளீடு · Voice Input</p>
+  <p id="languageLabel">மொழி: தமிழ்</p>
+  <button id="startBtn" class="mic" type="button" aria-label="பேசத் தொடங்கு">🎙️</button>
+  <div id="status" class="status" role="status" aria-live="polite">மைக்ரோஃபோன் அனுமதி அளித்து பேசத் தொடங்குங்கள்.</div>
+  <div class="actions"><button class="secondary" id="cancelBtn" type="button">மூடு / ரத்து</button></div>
+  <p><small>நீங்கள் பேசும் உரை மட்டும் Billing App-க்கு திருப்பி அனுப்பப்படும். இந்தப் பக்கம் எந்தப் பில்லையும் சேமிக்காது.</small></p>
+</div>
+<script>
+(function(){
+  const params=new URLSearchParams(location.search);const lang=params.get('lang')==='en-US'?'en-US':'ta-IN';
+  const status=document.getElementById('status'),start=document.getElementById('startBtn');
+  document.getElementById('languageLabel').textContent=lang==='ta-IN'?'மொழி: தமிழ்':'Language: English';
+  function send(type,payload){try{if(window.opener&&!window.opener.closed)window.opener.postMessage(Object.assign({type},payload||{}),'*');}catch(e){}}
+  document.getElementById('cancelBtn').addEventListener('click',function(){try{window.close();}catch(e){}status.textContent='இந்தச் சாளரத்தை மூடலாம்.';});
+  start.addEventListener('click',function(){
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){status.textContent='இந்த உலாவியில் Speech Recognition இல்லை. Android Chrome அல்லது Chrome Desktop-இல் முயற்சிக்கவும்.';send('MARUTHY_VOICE_ERROR',{message:'இந்த உலாவியில் Speech Recognition இல்லை.'});return;}
+    start.disabled=true;let gotResult=false;status.textContent=lang==='ta-IN'?'கேட்கிறது… இப்போது பேசுங்கள்.':'Listening… Please speak now.';
+    const rec=new SR();rec.lang=lang;rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=1;
+    rec.onresult=function(e){gotResult=true;const transcript=e.results&&e.results[0]&&e.results[0][0]?e.results[0][0].transcript:'';if(!transcript){status.textContent='குரல் தெளிவாகப் பதிவாகவில்லை. மீண்டும் முயற்சிக்கவும்.';start.disabled=false;return;}status.textContent='பதிவு கிடைத்தது. Billing App-க்கு அனுப்பப்படுகிறது…';send('MARUTHY_VOICE_RESULT',{transcript,lang});setTimeout(function(){try{window.close();}catch(e){}},450);};
+    rec.onerror=function(e){const msg=e.error||'Speech recognition failed';status.textContent='குரல் பதிவு சிக்கல்: '+msg;send('MARUTHY_VOICE_ERROR',{message:msg});start.disabled=false;};
+    rec.onend=function(){if(start.disabled&&!gotResult){start.disabled=false;status.textContent='குரல் கிடைக்கவில்லை. மீண்டும் அழுத்தி முயற்சிக்கவும்.';}};
+    try{rec.start();}catch(e){start.disabled=false;status.textContent='மைக்ரோஃபோனைத் தொடங்க முடியவில்லை: '+e.message;send('MARUTHY_VOICE_ERROR',{message:e.message});}
+  });
+})();
+</script>
+</body></html>
